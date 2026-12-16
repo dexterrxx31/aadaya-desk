@@ -1,0 +1,133 @@
+const app = document.querySelector('#app');
+const logout = document.querySelector('#logout');
+const stages = ['ದಾಖಲೆ ಪರಿಶೀಲನೆ','ಕ್ಷೇತ್ರ ಪರಿಶೀಲನೆ','ಅಂತಿಮ ನಿರ್ಧಾರ'];
+const statuses = {open:'ಬಾಕಿ',returned:'ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ',approved:'ಅನುಮೋದಿಸಲಾಗಿದೆ',rejected:'ತಿರಸ್ಕರಿಸಲಾಗಿದೆ'};
+const date = new Intl.DateTimeFormat('kn-IN',{dateStyle:'medium',timeZone:'Asia/Kolkata'});
+const datetime = new Intl.DateTimeFormat('kn-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'});
+const money = new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0});
+const escape = value => String(value).replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+let cases = [];
+let selected = '';
+let filter = 'all';
+let query = '';
+const day = 86400000;
+const needsAttention = record => record.status === 'open' && Date.parse(record.due) <= Date.now()+day;
+const order = (a,b) => Number(b.status === 'open')-Number(a.status === 'open') || Date.parse(a.due)-Date.parse(b.due);
+
+async function api(path,data) {
+  const response = await fetch('/api/'+path,data === undefined ? {} : {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  const result = await response.json();
+  if (!response.ok) throw Object.assign(new Error(result.error),{status:response.status});
+  return result;
+}
+function login() {
+  logout.hidden = true;
+  app.innerHTML = '<section class="card login"><p class="eyebrow">ತುಮಕೂರು ತಾಲ್ಲೂಕು · ಮಾದರಿ</p><h1>ಅಧಿಕಾರಿ ಲಾಗಿನ್</h1><p class="muted">ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ ಅರ್ಜಿಗಳ ಪರಿಶೀಲನೆ</p><form><label for="email">ಇಮೇಲ್</label><input id="email" name="email" type="email" autocomplete="username" required><label for="password">ಗುಪ್ತಪದ</label><input id="password" name="password" type="password" autocomplete="current-password" required><button>ಲಾಗಿನ್ ಮಾಡಿ</button><p class="error" role="alert"></p></form></section>';
+  app.querySelector('form').addEventListener('submit',async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button');
+    button.disabled = true;
+    try { await api('login',Object.fromEntries(new FormData(form))); await load(); }
+    catch (error) { form.querySelector('.error').textContent = error.message; button.disabled = false; }
+  });
+}
+function visibleCases() {
+  const term = query.trim().toLocaleLowerCase('kn');
+  return cases.filter(record => (filter === 'all' || record.status === filter) &&
+    [record.id,record.name,record.village].some(value => value.toLocaleLowerCase('kn').includes(term)));
+}
+function render() {
+  logout.hidden = false;
+  app.innerHTML = `
+    <p class="eyebrow">ತುಮಕೂರು ತಾಲ್ಲೂಕು · ಮಾದರಿ ಕಾರ್ಯಮೇಜು</p><h1>ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ ಅರ್ಜಿಗಳು</h1>
+    <div class="stats"><div class="stat"><span>ಬಾಕಿ ಅರ್ಜಿಗಳು</span><b>${cases.filter(item=>item.status==='open').length}</b></div>
+    <div class="stat attention"><span>ತಕ್ಷಣ ಗಮನಿಸಿ</span><b>${cases.filter(needsAttention).length}</b></div>
+    <div class="stat"><span>ಹಿಂತಿರುಗಿಸಿದ ಅರ್ಜಿಗಳು</span><b>${cases.filter(item=>item.status==='returned').length}</b></div></div>
+    <p id="notice" class="notice" role="status"></p>
+    <div class="layout"><section class="card queue"><h2>ಅರ್ಜಿ ಪಟ್ಟಿ</h2>
+      <label for="query">ಅರ್ಜಿ ಹುಡುಕಿ</label><input id="query" type="search" placeholder="ಸಂಖ್ಯೆ, ಹೆಸರು ಅಥವಾ ಗ್ರಾಮ">
+      <label for="filter">ಸ್ಥಿತಿ</label><select id="filter"><option value="all">ಎಲ್ಲಾ ಅರ್ಜಿಗಳು</option>${Object.entries(statuses).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select>
+      <div class="list" id="queue"></div></section><section class="card" id="detail" aria-label="ಅರ್ಜಿ ವಿವರಗಳು"></section></div>`;
+  const search = app.querySelector('#query');
+  const status = app.querySelector('#filter');
+  search.value = query;
+  status.value = filter;
+  search.addEventListener('input', () => { query = search.value; updateQueue(); });
+  status.addEventListener('change', () => { filter = status.value; updateQueue(); });
+  updateQueue();
+}
+function updateQueue() {
+  const visible = visibleCases();
+  if (!visible.some(record => record.id === selected)) selected = visible[0]?.id;
+  const queue = app.querySelector('#queue');
+  queue.innerHTML = visible.map(record => `
+    <button class="case" aria-current="${record.id === selected}" data-id="${record.id}">
+      <span class="case-top"><small>${record.id}</small><span class="pill ${needsAttention(record)?'urgent':''}">${needsAttention(record)?(Date.parse(record.due)<=Date.now()?'ಗಡುವು ಮೀರಿದೆ':'ಗಡುವು ಹತ್ತಿರ'):statuses[record.status]}</span></span>
+      <strong>${escape(record.name)}</strong><small>${escape(record.village)} · ${stages[record.stage]}</small>
+    </button>`).join('') || '<p class="muted">ಅರ್ಜಿಗಳು ಸಿಗಲಿಲ್ಲ.</p>';
+  queue.querySelectorAll('button').forEach(button => button.onclick = () => {
+    selected = button.dataset.id;
+    queue.querySelectorAll('button').forEach(item => item.setAttribute('aria-current',String(item === button)));
+    showCase(visible.find(record => record.id === selected));
+    app.querySelector('#case-heading').focus();
+  });
+  showCase(visible.find(record => record.id === selected));
+}
+function showCase(record) {
+  const detail = app.querySelector('#detail');
+  if (!record) { detail.innerHTML = '<p class="muted">ತೋರಿಸಲು ಅರ್ಜಿ ಇಲ್ಲ.</p>'; return; }
+  const buttons = record.status === 'returned' ? [['resume','ಮತ್ತೆ ಸ್ವೀಕರಿಸಿ','']] : record.status !== 'open' ? [] :
+    [...(record.stage < 2 ? [['next','ಮುಂದಿನ ಹಂತಕ್ಕೆ ಕಳುಹಿಸಿ','']] : [['approve','ಅನುಮೋದಿಸಿ',''],['reject','ತಿರಸ್ಕರಿಸಿ','danger']]),['return','ಹಿಂತಿರುಗಿಸಿ','secondary']];
+  detail.innerHTML = `
+    <div class="spread"><p class="eyebrow">${record.id}</p><span class="pill">${statuses[record.status]}</span></div>
+    <h2 id="case-heading" tabindex="-1">${escape(record.name)}</h2>
+    <ol class="stage-list">${stages.map((stage,index)=>`<li class="${index===record.stage?'current':index<record.stage?'done':''}" ${index===record.stage?'aria-current="step"':''}>${index+1}. ${stage}</li>`).join('')}</ol>
+    <dl class="facts"><div><dt>ಗ್ರಾಮ</dt><dd>${escape(record.village)}</dd></div><div><dt>ಆಂತರಿಕ ಗಡುವು</dt><dd>${date.format(new Date(record.due))}</dd></div>
+    <div><dt>ಘೋಷಿತ ವಾರ್ಷಿಕ ಆದಾಯ</dt><dd>${money.format(record.income)}</dd></div><div><dt>ಆದಾಯದ ಮೂಲ</dt><dd>${escape(record.source)}</dd></div></dl>
+    <div class="section"><h3>ಲಗತ್ತುಗಳ ಪಟ್ಟಿ</h3><ul>${record.documents.map(item=>`<li>${escape(item.name)} · ${item.present?'ಲಭ್ಯವಿದೆ':'ಲಭ್ಯವಿಲ್ಲ'}</li>`).join('')}</ul></div>
+    ${record.status==='open'?'<section class="assist"><h3>ಪರಿಶೀಲನಾ ಸಹಾಯ</h3><button id="assist" class="secondary">ಹಂತದ ಸಲಹೆ ಪಡೆಯಿರಿ</button><p id="suggestion" role="status"></p></section>':''}
+    ${buttons.length?`<form class="section"><label for="note">ಕ್ರಮದ ಕಾರಣ ಅಥವಾ ಪರಿಶೀಲನಾ ಟಿಪ್ಪಣಿ</label><textarea id="note" required maxlength="1500"></textarea>
+    <div class="actions">${buttons.map(([action,label,style])=>`<button name="action" value="${action}" class="${style}">${label}</button>`).join('')}</div><p class="error" role="alert"></p></form>`:''}
+    <section class="section"><h3>ಅರ್ಜಿಯ ಇತಿಹಾಸ</h3><ol class="timeline">${[...record.history].reverse().map(event=>`<li><strong>${escape(event.label)}</strong><br><small>${escape(event.actor)} · ${datetime.format(new Date(event.at))}</small><p>${escape(event.note)}</p></li>`).join('')}</ol></section>`;
+  detail.querySelector('#assist')?.addEventListener('click',async event => {
+    const button = event.currentTarget;
+    const suggestion = detail.querySelector('#suggestion');
+    button.disabled = true;
+    suggestion.textContent = 'ಸಲಹೆ ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ…';
+    try {
+      const result = await api('cases/'+record.id+'/assist',{});
+      const prefix = {ai:'AI ಸಲಹೆ. ಬಳಸುವ ಮೊದಲು ಪರಿಶೀಲಿಸಿ.',checklist:'ಪರಿಶೀಲನಾ ಪಟ್ಟಿ',fallback:'AI ಸದ್ಯ ಲಭ್ಯವಿಲ್ಲ. ಪರಿಶೀಲನಾ ಪಟ್ಟಿ'}[result.mode];
+      suggestion.textContent = prefix + '\n' + result.text;
+    } catch (error) { suggestion.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+  detail.querySelector('form')?.addEventListener('submit',async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const controls = form.querySelectorAll('button');
+    controls.forEach(button => button.disabled = true);
+    try {
+      const updated = await api('cases/'+record.id+'/action',{action:event.submitter.value,note:form.querySelector('textarea').value,version:record.version});
+      cases = cases.map(item=>item.id===updated.id?updated:item).sort(order);
+      render();
+      app.querySelector('#notice').textContent = updated.id+' · '+updated.history.at(-1).label;
+      app.querySelector('#case-heading')?.focus();
+    } catch (error) {
+      form.querySelector('.error').textContent = error.message;
+      controls.forEach(button => button.disabled = false);
+    }
+  });
+}
+async function load() {
+  cases = (await api('cases')).sort(order);
+  render();
+}
+logout.onclick = async () => {
+  try { await api('logout',{}); cases=[]; selected=''; filter='all'; query=''; login(); }
+  catch (error) { app.querySelector('#notice').textContent = error.message; }
+};
+load().catch(error => {
+  if (error.status === 401) login();
+  else app.textContent = error.message;
+});
