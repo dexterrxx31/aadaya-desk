@@ -14,7 +14,12 @@ export function transition(record, action, note) {
   throw new Error('ಈ ಹಂತದಲ್ಲಿ ಈ ಕ್ರಮ ಲಭ್ಯವಿಲ್ಲ.');
 }
 
-export function checklist(record) {
+export function checklist(record, language) {
+  if (language === 'en') return [
+    'Compare the listed attachments with the application and check for missing evidence.',
+    'Verify the declared annual income and its source in the field. Record the evidence and any differences.',
+    'Read the field report and earlier notes. Record the reason for the action you choose.'
+  ][record.stage];
   const missing = record.documents.filter(item => !item.present).map(item => item.name);
   return [
     missing.length ? 'ಲಗತ್ತುಗಳನ್ನು ಪರಿಶೀಲಿಸಿ: ' + missing.join(', ') : 'ಪಟ್ಟಿಯಲ್ಲಿರುವ ಲಗತ್ತುಗಳನ್ನು ಅರ್ಜಿಯ ವಿವರಗಳೊಂದಿಗೆ ಹೋಲಿಸಿ.',

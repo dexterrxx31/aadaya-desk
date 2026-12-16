@@ -23,6 +23,7 @@ One Node process serves the static UI and the API from the same origin. The brow
 | File | Responsibility |
 | --- | --- |
 | [public/index.html](public/index.html), [public/style.css](public/style.css), [public/app.js](public/app.js) | Kannada sign-in, responsive queue, search and status filters, case details, actions, and history. |
+| [public/language.js](public/language.js) | English labels and fictional case translations. The browser stores the display preference locally. |
 | [server.mjs](server.mjs) | Static assets, JSON routes, cookie validation, fictional case setup, SQLite writes, and health checks. |
 | [workflow.mjs](workflow.mjs) | Allowed transitions, note validation, and stage-specific Kannada checklists. |
 | [assist.mjs](assist.mjs) | Stage prompts, Groq request, timeout, and fallback. |
@@ -67,7 +68,7 @@ Valid action names are `next`, `return`, `resume`, `approve`, and `reject`. POST
 
 When the officer requests help, the server selects the prompt for the current stage and sends the declared annual income, income source, attachment flags, and history notes to Groq. Applicant names and villages are omitted from the structured payload. Officers should use fictional notes because free-text notes are sent to the provider.
 
-The default model is `openai/gpt-oss-120b`. The prompt asks for short plain-text Kannada, tells the model to flag missing evidence, and forbids approval or rejection recommendations. The UI renders advice as text. The assistance route has no case write path. The officer submits decisions through the action route.
+The default model is `openai/gpt-oss-120b`. The prompt requests short plain text in the officer’s selected language, tells the model to flag missing evidence, and forbids approval or rejection recommendations. The UI renders advice as text. The assistance route has no case write path. The officer submits decisions through the action route.
 
 The server returns `ai` for a model response, `checklist` when no key is configured, and `fallback` with the stage checklist if Groq fails, produces no text, or exceeds the eight-second request timeout.
 

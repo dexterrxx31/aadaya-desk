@@ -15,7 +15,7 @@ const villages = ['ಹೆಬ್ಬೂರು', 'ಗೂಳೂರು', 'ಊರ್�
 const day = 86400000;
 const readCase = db.prepare('SELECT data FROM cases WHERE workspace=? AND id=?');
 const putCase = db.prepare('INSERT INTO cases VALUES (?, ?, ?) ON CONFLICT(workspace,id) DO UPDATE SET data=excluded.data');
-const assets = new Map([['/', ['index.html','text/html']], ['/app.js',['app.js','text/javascript']], ['/style.css',['style.css','text/css']]]);
+const assets = new Map([['/', ['index.html','text/html']], ['/app.js',['app.js','text/javascript']], ['/language.js',['language.js','text/javascript']], ['/style.css',['style.css','text/css']]]);
 
 function seed(workspace) {
   const now = Date.now();
@@ -90,7 +90,7 @@ http.createServer(async (req,res) => {
     const row = readCase.get(workspace,match[1]);
     if (!row) return json(res,404,{error:'ಅರ್ಜಿ ಸಿಗಲಿಲ್ಲ.'});
     const record = JSON.parse(row.data);
-    if (match[2] === 'assist') return json(res,200,await assist(record));
+    if (match[2] === 'assist') return json(res,200,await assist(record,input?.language));
     if (record.version !== input?.version) return json(res,409,{error:'ಅರ್ಜಿ ಬದಲಾಗಿದೆ. ಪುಟವನ್ನು ಮರುಲೋಡ್ ಮಾಡಿ.'});
     let next;
     try { next = transition(record,input.action,input.note); }

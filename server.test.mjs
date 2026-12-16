@@ -89,3 +89,13 @@ test('provides a checklist without AI configuration',async () => {
     assert.ok(suggestion.text.length > 20);
   }
 });
+
+test('returns a checklist in the requested English locale',async () => {
+  const cookie = await login();
+  const response = await request('cases/INC-1043/assist',{language:'en'},cookie);
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(), {
+    mode:'checklist',
+    text:'Verify the declared annual income and its source in the field. Record the evidence and any differences.'
+  });
+});

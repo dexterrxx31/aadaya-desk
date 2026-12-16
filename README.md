@@ -21,7 +21,7 @@ npm test
 npm start
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. Kannada is the default. Use **English** in the header to switch the interface and assistance. The browser remembers the choice, and officer notes keep their original wording.
 
 | Demo login | Value |
 | --- | --- |
