@@ -69,6 +69,10 @@ Deploy one Docker web service from this repository. The image includes the Node 
 
 For Render, select the Docker runtime and attach a [persistent disk](https://render.com/docs/disks). After deployment, check `/healthz`, sign in, advance a case, and reload it after a service restart. Check one Groq suggestion in each stage with the hosted key. The public demo credentials are for synthetic data.
 
+### Keeping the free demo awake
+
+The [Render keepalive workflow](.github/workflows/render-keepalive.yml) calls `/healthz` every 10 minutes from GitHub Actions. Run it manually from the repository's Actions tab to verify the endpoint. Scheduled runs can be delayed. The check consumes no Groq requests, and an awake service still consumes Render workspace instance hours. Disable the workflow from the Actions tab when the review period ends.
+
 ## Measuring impact
 
 Pilot with intake operators, field officers, and signing officers. Observe them completing comparable fictional cases on a phone and a desktop, then compare a limited real pilot with a baseline from the same office. Compare median officer handling time per stage, share of cases past the internal target, and share returned a second time for the same issue. Review a sample of decisions for evidence completeness and audit a sample of AI suggestions for unsupported claims and useful corrections. Segment results by stage and device. The queue should reduce time spent finding urgent cases, while the case history and structured handoffs should reduce repeated clarification. Treat those as hypotheses until measured.

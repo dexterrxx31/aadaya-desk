@@ -1,0 +1,22 @@
+name: Render keepalive
+
+on:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    if: github.repository == 'dexterrxx31/aadaya-desk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check Aadaya Desk readiness
+        shell: bash
+        run: |
+          curl --fail --silent --show-error \
+            --connect-timeout 10 --max-time 80 --retry 2 --retry-max-time 100 \
+            https://aadaya-desk.onrender.com/healthz |
+            jq -e '.status == "ok"'
