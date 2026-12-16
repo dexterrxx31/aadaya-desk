@@ -6,6 +6,8 @@ const languageToggle = document.querySelector('#language');
 let language = localStorage.getItem('aadaya-language') === 'en' ? 'en' : 'kn';
 const t = value => translate(value, language);
 let screen = 'loading';
+let officer = null;
+const roleLabels = {intake:'ನಾಡಕಚೇರಿ ನಿರ್ವಾಹಕ',field:'ಕ್ಷೇತ್ರ ಅಧಿಕಾರಿ',decision:'ಉಪ ತಹಶೀಲ್ದಾರ್'};
 const stages = ['ದಾಖಲೆ ಪರಿಶೀಲನೆ','ಕ್ಷೇತ್ರ ಪರಿಶೀಲನೆ','ಅಂತಿಮ ನಿರ್ಧಾರ'];
 const statuses = {open:'ಬಾಕಿ',returned:'ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ',approved:'ಅನುಮೋದಿಸಲಾಗಿದೆ',rejected:'ತಿರಸ್ಕರಿಸಲಾಗಿದೆ'};
 const date = (value, includeTime = false) => new Intl.DateTimeFormat(language + '-IN', {
@@ -48,6 +50,7 @@ function visibleCases() {
 function render() {
   screen = 'queue';
   logout.hidden = false;
+  updateIdentity();
   app.innerHTML = `
     <p class="eyebrow">${t('ತುಮಕೂರು ತಾಲ್ಲೂಕು · ಮಾದರಿ ಕಾರ್ಯಮೇಜು')}</p><h1>${t('ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ ಅರ್ಜಿಗಳು')}</h1>
     <div class="stats"><div class="stat"><span>${t('ಬಾಕಿ ಅರ್ಜಿಗಳು')}</span><b>${cases.filter(item=>item.status==='open').length}</b></div>
@@ -86,19 +89,20 @@ function updateQueue() {
 function showCase(record) {
   const detail = app.querySelector('#detail');
   if (!record) { detail.innerHTML = `<p class="muted">${t('ತೋರಿಸಲು ಅರ್ಜಿ ಇಲ್ಲ.')}</p>`; return; }
-  const buttons = record.status === 'returned' ? [['resume',t('ಮತ್ತೆ ಸ್ವೀಕರಿಸಿ'),'']] : record.status !== 'open' ? [] :
+  const buttons = !record.access.canAct ? [] : record.status === 'returned' ? [['resume',t('ಮತ್ತೆ ಸ್ವೀಕರಿಸಿ'),'']] : record.status !== 'open' ? [] :
     [...(record.stage < 2 ? [['next',t('ಮುಂದಿನ ಹಂತಕ್ಕೆ ಕಳುಹಿಸಿ'),'']] : [['approve',t('ಅನುಮೋದಿಸಿ'),''],['reject',t('ತಿರಸ್ಕರಿಸಿ'),'danger']]),['return',t('ಹಿಂತಿರುಗಿಸಿ'),'secondary']];
   detail.innerHTML = `
     <div class="spread"><p class="eyebrow">${record.id}</p><span class="pill">${t(statuses[record.status])}</span></div>
     <h2 id="case-heading" tabindex="-1">${escape(t(record.name))}</h2>
+    ${officer && ['open','returned'].includes(record.status) ? `<p class="muted">${t('ಜವಾಬ್ದಾರಿ ಪಾತ್ರ')} · ${t(roleLabels[record.access.owner])}</p>` : ''}
     <ol class="stage-list">${stages.map((stage,index)=>`<li class="${index===record.stage?'current':index<record.stage?'done':''}" ${index===record.stage?'aria-current="step"':''}>${index+1}. ${t(stage)}</li>`).join('')}</ol>
     <dl class="facts"><div><dt>${t('ಗ್ರಾಮ')}</dt><dd>${escape(t(record.village))}</dd></div><div><dt>${t('ಆಂತರಿಕ ಗಡುವು')}</dt><dd>${date(record.due)}</dd></div>
     <div><dt>${t('ಘೋಷಿತ ವಾರ್ಷಿಕ ಆದಾಯ')}</dt><dd>${money.format(record.income)}</dd></div><div><dt>${t('ಆದಾಯದ ಮೂಲ')}</dt><dd>${escape(t(record.source))}</dd></div></dl>
     <div class="section"><h3>${t('ಲಗತ್ತುಗಳ ಪಟ್ಟಿ')}</h3><ul>${record.documents.map(item=>`<li>${escape(t(item.name))} · ${item.present?t('ಲಭ್ಯವಿದೆ'):t('ಲಭ್ಯವಿಲ್ಲ')}</li>`).join('')}</ul></div>
-    ${record.status==='open'?`<section class="assist"><h3>${t('ಪರಿಶೀಲನಾ ಸಹಾಯ')}</h3><button id="assist" class="secondary">${t('ಹಂತದ ಸಲಹೆ ಪಡೆಯಿರಿ')}</button><p id="suggestion" role="status"></p></section>`:''}
+    ${record.access.canAssist?`<section class="assist"><h3>${t('ಪರಿಶೀಲನಾ ಸಹಾಯ')}</h3><button id="assist" class="secondary">${t('ಹಂತದ ಸಲಹೆ ಪಡೆಯಿರಿ')}</button><p id="suggestion" role="status"></p></section>`:''}
     ${buttons.length?`<form class="section"><label for="note">${t('ಕ್ರಮದ ಕಾರಣ ಅಥವಾ ಪರಿಶೀಲನಾ ಟಿಪ್ಪಣಿ')}</label><textarea id="note" required maxlength="1500"></textarea>
     <div class="actions">${buttons.map(([action,label,style])=>`<button name="action" value="${action}" class="${style}">${label}</button>`).join('')}</div><p class="error" role="alert"></p></form>`:''}
-    <section class="section"><h3>${t('ಅರ್ಜಿಯ ಇತಿಹಾಸ')}</h3><ol class="timeline">${[...record.history].reverse().map(event=>`<li><strong>${escape(t(event.label))}</strong><br><small>${escape(t(event.actor))} · ${date(event.at,true)}</small><p>${escape(event.note)}</p></li>`).join('')}</ol></section>`;
+    <section class="section"><h3>${t('ಅರ್ಜಿಯ ಇತಿಹಾಸ')}</h3><ol class="timeline">${[...record.history].reverse().map(event=>`<li><strong>${escape(t(event.label))}</strong><br><small>${event.officer ? escape(t(event.officer))+' · ' : ''}${escape(t(event.role ? roleLabels[event.role] : event.actor))} · ${date(event.at,true)}</small><p>${escape(event.note)}</p></li>`).join('')}</ol></section>`;
   detail.querySelector('#assist')?.addEventListener('click',async event => {
     const button = event.currentTarget;
     const suggestion = detail.querySelector('#suggestion');
@@ -129,19 +133,27 @@ function showCase(record) {
   });
 }
 async function load() {
-  cases = (await api('cases')).sort(order);
+  const [session, records] = await Promise.all([api('session'),api('cases')]);
+  officer = session.officer;
+  cases = records.sort(order);
   render();
 }
 logout.onclick = async () => {
-  try { await api('logout',{}); cases=[]; selected=''; filter='all'; query=''; login(); }
+  try { await api('logout',{}); cases=[]; selected=''; filter='all'; query=''; officer=null; updateIdentity(); login(); }
   catch (error) { app.querySelector('#notice').textContent = error.message; }
 };
+function updateIdentity() {
+  const badge = document.querySelector('#identity');
+  badge.hidden = !officer;
+  badge.textContent = officer ? t(officer.name)+' · '+t(roleLabels[officer.role]) : '';
+}
 function updateLanguage() {
   document.documentElement.lang = language;
   document.title = language === 'en' ? 'Aadaya | Application desk' : 'ಆದಾಯ | ಅರ್ಜಿ ಕಾರ್ಯಮೇಜು';
   document.querySelector('.brand strong').textContent = language === 'en' ? 'Aadaya' : 'ಆದಾಯ';
   document.querySelector('.brand small').textContent = t('ಅರ್ಜಿ ಕಾರ್ಯಮೇಜು');
   logout.textContent = t('ನಿರ್ಗಮಿಸಿ');
+  updateIdentity();
   languageToggle.textContent = language === 'en' ? 'ಕನ್ನಡ' : 'English';
   languageToggle.lang = language === 'en' ? 'kn' : 'en';
 }

@@ -1,4 +1,9 @@
 const english = {
+  "ಆಶಾ ಎಂ.": "Asha M.",
+  "ರವೀಶ್ ಕೆ.": "Raveesh K.",
+  "ಮೀರಾ ಎಸ್.": "Meera S.",
+  "ಜವಾಬ್ದಾರಿ ಪಾತ್ರ": "Assigned role",
+  "ಈ ಕ್ರಮಕ್ಕೆ ನಿಮ್ಮ ಪಾತ್ರಕ್ಕೆ ಅನುಮತಿ ಇಲ್ಲ.": "Your role cannot perform this action.",
   "ದಾಖಲೆ ಪರಿಶೀಲನೆ": "Document review",
   "ಕ್ಷೇತ್ರ ಪರಿಶೀಲನೆ": "Field verification",
   "ಅಂತಿಮ ನಿರ್ಧಾರ": "Final decision",

@@ -40,11 +40,13 @@ One Node process serves the static UI and the API from the same origin. The brow
 
 The queue puts open cases first and orders them by due date. It flags overdue cases and cases due within 24 hours. The case view shows the stage, declared annual income, attachment availability, and history. Dates display in the Asia/Kolkata time zone.
 
-Returning a case preserves its current stage in the case record and adds a history entry. Once the officer has checked the corrected evidence outside the demo, reopening sends the case back to stage 0. Approved and rejected cases are closed. One shared demo login can act at all stages, and the history actor label comes from the stage.
+Returning a case preserves its current stage in the case record and adds a history entry. Once the officer has checked the corrected evidence outside the demo, reopening sends the case back to stage 0. Approved and rejected cases are closed. The one-login demo can act at all stages and uses stage actor labels. The [role-based walkthrough](README.md#role-based-handoff-demo) uses three fictional officer identities and records the active identity and role for each action.
 
 ## Sessions, storage, and updates
 
 The first successful sign-in in a fresh browser session creates a random workspace token and seeds five fictional cases. The server signs the token with HMAC-SHA256. The cookie is HTTP-only and uses SameSite Strict. Set `SECURE_COOKIE=1` on an HTTPS host. Sign-out clears the browser cookie, and a fresh sign-in seeds another workspace. Existing rows remain in SQLite.
+
+Role sign-ins use a separate signed workspace cookie and a signed identity token. The server keeps the identity session in memory and binds it to the workspace token. Sign-out revokes the identity session and preserves the role workspace cookie for the next officer. Only the current stage owner may act or request AI help. Intake owns returned cases for reopening. Officers can read all cases in their role workspace. A process restart requires a new officer sign-in. The accounts share a demo password, and the workspace models a reviewer session with fictional records.
 
 The `cases` table has a composite primary key of `(workspace, id)` and a JSON `data` column. Each snapshot contains the applicant name and village, submission and due timestamps, declared annual income and source, attachment availability, stage, status, version, and history. Each history entry contains a timestamp, action label, stage actor, and note.
 
@@ -58,11 +60,12 @@ Every case request is scoped to the signed workspace. A transition submits the c
 | `GET /healthz` | Read the SQLite cases table and return service health. No session required. |
 | `POST /api/login` | Accept JSON with `email` and `password` and set the signed cookie. |
 | `POST /api/logout` | Clear the session cookie. |
-| `GET /api/cases` | List cases in the current workspace. |
+| `GET /api/session` | Identify the current fictional officer, if signed in through the role-based mode. |
+| `GET /api/cases` | List cases in the current workspace with stage ownership and permissions for the signed-in officer. |
 | `POST /api/cases/:id/assist` | Request advice using the stored case. Send an empty JSON object. |
 | `POST /api/cases/:id/action` | Accept `action`, `version`, and `note`, then return the updated case. |
 
-Valid action names are `next`, `return`, `resume`, `approve`, and `reject`. POSTs require JSON. Unauthenticated case requests return 401, unknown cases return 404, and invalid transitions or missing notes return 400. Notes must contain non-whitespace text and are limited to 1,500 characters.
+Valid action names are `next`, `return`, `resume`, `approve`, and `reject`. POSTs require JSON. Unauthenticated case requests return 401, forbidden role actions return 403, unknown cases return 404, and invalid transitions or missing notes return 400. Notes must contain non-whitespace text and are limited to 1,500 characters.
 
 ## Groq request path
 

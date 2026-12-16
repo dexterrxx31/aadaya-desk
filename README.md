@@ -32,12 +32,24 @@ Try returning INC-1042 at intake, advancing INC-1043 from field verification, an
 
 For Groq suggestions, create a local `.env` containing `GROQ_API_KEY`. The default model is `openai/gpt-oss-120b`. Set `GROQ_MODEL` to override it with another [Groq Chat Completions model](https://console.groq.com/docs/models). Start with `node --env-file=.env server.mjs`. Without a key the application shows stage-specific checklists. It also falls back to a checklist when the provider times out or fails. Model output appears as advice and has no write access. The model receives fictional case evidence and officer notes. Use fictional notes during the demo.
 
+## Role-based handoff demo
+
+Use the same browser for each sign-in so the next officer opens the same fictional cases. All three accounts use the demo password above.
+
+| Account | Case actions |
+| --- | --- |
+| `intake@aadaya.demo` | Advance intake cases, return them, and reopen returned cases. |
+| `field@aadaya.demo` | Advance or return cases in field verification. |
+| `decision@aadaya.demo` | Approve, reject, or return cases awaiting a final decision. |
+
+Sign in as intake and forward `INC-1045`. Sign out, sign in as field, and forward the same case. Sign out again, sign in as the deciding officer, and approve it. The history shows the fictional officer and role for each action. A separate browser profile starts with fresh cases. The `officer@aadaya.demo` account runs the one-login walkthrough in its own workspace.
+
 ## Technical decisions
 
 See [Architecture](ARCHITECTURE.md) for the system diagram, case flow, storage, API, and Groq request path.
 
 - A responsive Kannada UI runs without a client framework or third-party front-end requests. It shows priority, case details, actions, and history on one screen.
-- Node handles sessions, workflow validation, and provider calls. Signed HTTP-only cookies isolate reviewers' copies of the seed cases. The demo account plays all stage roles so reviewers can complete a case independently.
+- Node handles sessions, workflow validation, and provider calls. Signed HTTP-only cookies isolate reviewers’ copies of the seed cases. The one-login demo plays all stages, and the role-based demo enforces a separate officer for each stage.
 - SQLite stores a case snapshot and its history together in one row. The server checks the record version before writing, so two tabs cannot silently overwrite each other's notes. Deploy with one app instance and a persistent volume.
 - Stage-specific prompts use only case evidence and prohibit decision recommendations. The officer writes the reason and explicitly selects a transition.
 
